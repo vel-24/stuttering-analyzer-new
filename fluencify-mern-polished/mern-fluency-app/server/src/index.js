@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -10,32 +11,65 @@ import analyzeRoutes from "./routes/analyze.js";
 import historyRoutes from "./routes/history.js";
 
 const app = express();
+
 app.set("trust proxy", 1);
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || "*" }));
+
+app.use(cors({
+  origin: process.env.CLIENT_ORIGIN || "*"
+}));
+
 app.use(express.json());
 app.use(morgan("dev"));
 
-// Basic brute-force protection on auth endpoints
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 50 });
+// Root endpoint
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    status: "success",
+    message: "Fluency Analyzer API is running",
+    version: "1.0.0"
+  });
+});
+
+// Health check
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
+// Authentication rate limiter
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 50
+});
+
 app.use("/api/auth", authLimiter, authRoutes);
 
-// Analysis is the expensive call; cap it per IP so a public deployment can't be flooded.
-const analyzeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 100 });
+// Analysis rate limiter
+const analyzeLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 100
+});
+
 app.use("/api/analyze", analyzeLimiter, analyzeRoutes);
+
+// History routes
 app.use("/api/history", historyRoutes);
 
-app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
-
+// Global error handler
 app.use((err, _req, res, _next) => {
   console.error(err);
-  res.status(500).json({ error: "Internal server error" });
+  res.status(500).json({
+    error: "Internal server error"
+  });
 });
 
 const PORT = process.env.PORT || 5000;
 
+// Connect MongoDB and start server
 connectDB()
   .then(() => {
-    app.listen(PORT, () => console.log(`Server listening on http://localhost:${PORT}`));
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server listening on port ${PORT}`);
+    });
   })
   .catch((err) => {
     console.error("Failed to connect to MongoDB:", err.message);
