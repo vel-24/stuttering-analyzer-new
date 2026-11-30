@@ -14,9 +14,27 @@ const app = express();
 
 app.set("trust proxy", 1);
 
-app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || "*"
-}));
+// Allowed frontend origins
+const allowedOrigins = [
+  "https://stuttering-analyzer-new.vercel.app",
+  "https://stuttering-analyzer-new-7iud.vercel.app"
+];
+
+// CORS configuration
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true
+  })
+);
 
 app.use(express.json());
 app.use(morgan("dev"));
