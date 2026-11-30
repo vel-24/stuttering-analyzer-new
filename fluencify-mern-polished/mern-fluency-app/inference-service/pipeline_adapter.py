@@ -1,14 +1,12 @@
 
 """
-Adapter between the FastAPI service and the real stuttering detection pipeline.
-
-Uses MongoDB-provided prior attempts instead of the local SQLite tracker.
-Falls back to stub results when required model artifacts are missing.
+Adapter between FastAPI and the Fluencify inference pipeline.
 """
 
 import random
+import threading
 import time
-from pathlib import Path
+from functools import lru_cache
 
 import joblib
 
@@ -29,17 +27,16 @@ VALID_MODELS = [
     "acoustic_only",
 ]
 
+INFERENCE_LOCK = threading.Lock()
+
 
 def _artifacts_present(model_name: str, ft_seed: int = 0) -> bool:
-    """Check whether all required artifacts for the selected model exist."""
-
     bundle_path = MODEL_DIR / f"{model_name}.joblib"
 
     if not bundle_path.exists():
         return False
 
     if model_name in ("whisper_ft_only", "fusion_ft", "whisper_ft_head"):
-
         checkpoint_path = DATA_DIR / f"whisper_ft_seed{ft_seed}.pt"
 
         if not checkpoint_path.exists():
@@ -51,6 +48,11 @@ def _artifacts_present(model_name: str, ft_seed: int = 0) -> bool:
             return False
 
     return True
+
+
+@lru_cache(maxsize=6)
+def _load_bundle(model_name: str):
+    return joblib.load(MODEL_DIR / f"{model_name}.joblib")
 
 
 def analyze_audio_file(
@@ -71,69 +73,70 @@ def analyze_audio_file(
             reason="required model artifacts not found on disk"
         )
 
-    bundle = joblib.load(MODEL_DIR / f"{model_name}.joblib")
+    with INFERENCE_LOCK:
+        bundle = _load_bundle(model_name)
 
-    y = load_and_preprocess(file_path)
-    segs = adaptive_segments(y)
+        y = load_and_preprocess(file_path)
+        segs = adaptive_segments(y)
 
-    if not segs:
-        raise ValueError("No speech detected in the uploaded audio.")
+        if not segs:
+            raise ValueError("No speech detected in the uploaded audio.")
 
-    embedder = (
-        None
-        if model_name == "acoustic_only"
-        else get_embedder(model_name, ft_seed)
-    )
+        embedder = (
+            None
+            if model_name == "acoustic_only"
+            else get_embedder(model_name, ft_seed)
+        )
 
-    results = predict_segments(
-        segs,
-        bundle,
-        model_name,
-        embedder,
-        ft_seed
-    )
+        results = predict_segments(
+            segs,
+            bundle,
+            model_name,
+            embedder,
+            ft_seed
+        )
 
-    components = compute_components(results)
-    score = fluency_score(components)
+        components = compute_components(results)
+        score = fluency_score(components)
 
-    counts = {
-        label: sum(r["label"] == label for r in results)
-        for label in ["Fluent"] + bundle["type_classes"]
-    }
+        counts = {
+            label: sum(r["label"] == label for r in results)
+            for label in ["Fluent"] + bundle["type_classes"]
+        }
 
-    duration = len(y) / 16000
+        duration = len(y) / 16000
 
-    msgs = compute_feedback(
-        user="_unused_",
-        components=components,
-        score=score,
-        prior=prior or []
-    )
+        msgs = compute_feedback(
+            user="_unused_",
+            components=components,
+            score=score,
+            prior=prior or []
+        )
 
-    dominant = max(
-        (
-            label
-            for label in counts
-            if label != "Fluent" and counts[label] > 0
-        ),
-        key=lambda label: counts[label],
-        default="none",
-    )
+        dominant = max(
+            (
+                label
+                for label in counts
+                if label != "Fluent" and counts[label] > 0
+            ),
+            key=lambda label: counts[label],
+            default="none",
+        )
 
-    return {
-        "fluencyScore": score,
-        "scoreBreakdown": components,
-        "segments": results,
-        "summary": {
-            "totalSegments": len(results),
-            "durationSec": round(duration, 2),
-            "dominantIssue": dominant,
-            "counts": counts,
-        },
-        "feedback": msgs,
-        "modelUsed": model_name,
-        "stub": False,
-    }
+        return {
+            "fluencyScore": score,
+            "scoreBreakdown": components,
+            "segments": results,
+            "summary": {
+                "totalSegments": len(results),
+                "durationSec": round(duration, 2),
+                "dominantIssue": dominant,
+                "counts": counts,
+            },
+            "feedback": msgs,
+            "modelUsed": model_name,
+            "stub": False,
+        }
 
 
 def _stub_result(
@@ -150,7 +153,6 @@ def _stub_result(
     t = 0.0
 
     for i in range(n_segments):
-
         dur = round(random.uniform(1.5, 3.0), 2)
         label = random.choice(classes)
 
