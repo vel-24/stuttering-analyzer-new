@@ -1,33 +1,31 @@
 
 """
-FastAPI inference microservice.
-
-Keeps your Python ML pipeline in Python and exposes it over HTTP
-so the Node/Express backend can call it.
-
-Run locally:
-    pip install -r requirements.txt
-    uvicorn main:app --reload --port 8000
+FastAPI inference microservice for Fluencify.
 """
+
+import os
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 import hmac
 import json
-import os
 import shutil
 import tempfile
 import uuid
 from typing import Optional
 
-import uvicorn
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from pipeline_adapter import analyze_audio_file, VALID_MODELS
 
+
 app = FastAPI(title="Fluency Analysis Inference Service")
 
-# CORS configuration
 ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*").split(",")
 
 app.add_middleware(
@@ -37,7 +35,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# API key authentication
 INFERENCE_API_KEY = os.environ.get("INFERENCE_API_KEY", "")
 
 
@@ -60,7 +57,6 @@ class HealthResponse(BaseModel):
     modelsReady: dict
 
 
-# Health check
 @app.get("/health", response_model=HealthResponse)
 def health():
     from pipeline_adapter import VALID_MODELS, _artifacts_present
@@ -74,7 +70,6 @@ def health():
     }
 
 
-# Audio analysis
 @app.post("/analyze", dependencies=[Depends(require_api_key)])
 async def analyze(
     audio: UploadFile = File(...),
@@ -128,11 +123,12 @@ async def analyze(
 
                 out_file.write(chunk)
 
-        result = analyze_audio_file(
+        result = await run_in_threadpool(
+            analyze_audio_file,
             tmp_path,
-            model_name=model,
-            ft_seed=ft_seed,
-            prior=prior_list
+            model,
+            ft_seed,
+            prior_list
         )
 
         return result
@@ -149,10 +145,12 @@ async def analyze(
 
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+        await audio.close()
 
 
-# Render and local server startup
 if __name__ == "__main__":
+    import uvicorn
+
     uvicorn.run(
         app,
         host="0.0.0.0",
