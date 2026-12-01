@@ -63,7 +63,6 @@ router.post("/signup", async (req, res) => {
 
     res.status(500).json({
       error: "Signup failed",
-      detail: err.message,
     });
   }
 });
@@ -85,10 +84,6 @@ router.post("/login", async (req, res) => {
       email: normalizedEmail,
     });
 
-    // Temporary debugging logs
-    console.log("Login email:", normalizedEmail);
-    console.log("User found:", !!user);
-
     if (!user) {
       return res.status(401).json({
         error: "Invalid email or password",
@@ -96,8 +91,6 @@ router.post("/login", async (req, res) => {
     }
 
     const isPasswordValid = await user.verifyPassword(password);
-
-    console.log("Password verification:", isPasswordValid);
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -116,7 +109,6 @@ router.post("/login", async (req, res) => {
 
     res.status(500).json({
       error: "Login failed",
-      detail: err.message,
     });
   }
 });

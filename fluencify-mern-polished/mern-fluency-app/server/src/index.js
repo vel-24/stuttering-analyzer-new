@@ -15,9 +15,15 @@ const app = express();
 app.set("trust proxy", 1);
 
 // Allowed frontend origins
+// Defaults plus any origins listed in CLIENT_ORIGIN (comma-separated, no trailing slash)
 const allowedOrigins = [
   "https://stuttering-analyzer-new.vercel.app",
-  "https://stuttering-analyzer-new-7iud.vercel.app"
+  "https://stuttering-analyzer-new-7iud.vercel.app",
+  "http://localhost:5173",
+  ...(process.env.CLIENT_ORIGIN || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean),
 ];
 
 // CORS configuration
