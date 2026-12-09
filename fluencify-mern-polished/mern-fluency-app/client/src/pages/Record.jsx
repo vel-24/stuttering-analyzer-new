@@ -8,6 +8,7 @@ import { extFromMime, recordingFileName } from "../utils/naming.js";
 import ReliabilityNotice from "../components/ReliabilityNotice.jsx";
 import MetricsPanel from "../components/MetricsPanel.jsx";
 import Insights from "../components/Insights.jsx";
+import AudioTimeline from "../components/AudioTimeline.jsx";
 import { buildInsights } from "../utils/insights.js";
 import { downloadReport } from "../utils/report.js";
 
@@ -263,6 +264,7 @@ export default function Record() {
             <div><span>Most frequent pattern</span><strong>{result.summary?.dominantIssue || "None detected"}</strong></div>
           </div>
           <ReliabilityNotice summary={result.summary} />
+          {result.segments?.length > 0 && audioUrl && <AudioTimeline file={uploadedFile || audioBlob} audioUrl={audioUrl} segments={result.segments} />}
           <div className="chart-wrap"><ScoreBreakdownChart breakdown={result.scoreBreakdown} /></div>
           <MetricsPanel breakdown={result.scoreBreakdown} score={result.fluencyScore} />
           <Insights items={insights} />
