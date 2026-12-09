@@ -44,6 +44,35 @@ export async function downloadReport(attempt, insights = [], name) {
     ...Object.entries(s.counts || {}).map(([k, v]) => [`  ${k} segments`, v]),
   ].forEach(([k, v]) => { need(16); doc.setFont("helvetica", "normal").setFontSize(10.5).setTextColor(95, 107, 128).text(String(k), M, y + 10); doc.setTextColor(27, 32, 48).setFont("helvetica", "bold").text(String(v), M + 170, y + 10); y += 16; });
 
+  if (attempt.waveform?.length && attempt.segments?.length) {
+    heading("Waveform and suspected disfluencies");
+    const h = 70;
+    need(h + 40);
+    const total = Math.max(attempt.segments[attempt.segments.length - 1].end, 0.1);
+    doc.setFillColor(243, 245, 251).roundedRect(M, y, maxW, h, 6, 6, "F");
+    const COL = { Block: [214, 56, 79], Prolongation: [217, 138, 31], Repetition: [138, 79, 214], Interjection: [47, 127, 208] };
+    attempt.segments.forEach((g) => {
+      const c = COL[g.label];
+      if (!c) return;
+      doc.setFillColor(...c.map((v) => Math.round(v + (255 - v) * 0.72)));
+      doc.rect(M + (g.start / total) * maxW, y, ((g.end - g.start) / total) * maxW, h, "F");
+      doc.setFillColor(...c).rect(M + (g.start / total) * maxW, y + h - 3, ((g.end - g.start) / total) * maxW, 3, "F");
+    });
+    const n = attempt.waveform.length;
+    const bw = maxW / n;
+    doc.setFillColor(138, 147, 166);
+    attempt.waveform.forEach((p, i) => {
+      const bh = Math.max(2, p * (h - 12));
+      doc.rect(M + i * bw + bw * 0.15, y + (h - bh) / 2, Math.max(0.6, bw * 0.7), bh, "F");
+    });
+    y += h + 4;
+    doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(95, 107, 128);
+    doc.text("0 s", M, y + 8); doc.text(`${total.toFixed(1)} s`, W - M, y + 8, { align: "right" });
+    y += 14;
+    const used = [...new Set(attempt.segments.map((g) => g.label))].filter((l) => COL[l]);
+    text(used.length ? `Highlighted: ${used.join(", ")}` : "No disfluent segments were highlighted.", { size: 9.5, color: [95, 107, 128] });
+  }
+
   const rows = metricRows(attempt.scoreBreakdown);
   if (rows.length) {
     heading("Fluency metrics");

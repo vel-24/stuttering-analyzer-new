@@ -9,6 +9,7 @@ import MetricsPanel from "../components/MetricsPanel.jsx";
 import Insights from "../components/Insights.jsx";
 import AudioTimeline from "../components/AudioTimeline.jsx";
 import { buildInsights } from "../utils/insights.js";
+import { computePeaks } from "../utils/waveform.js";
 import { downloadReport } from "../utils/report.js";
 
 // Inference configuration stays internal so users can focus on their recording.
@@ -38,6 +39,7 @@ export default function Record() {
   const [params, setParams] = useSearchParams();
   const task = findTask(params.get("task"));
   const [taskDone, setTaskDone] = useState(false);
+  const [peaks, setPeaks] = useState(null);
 
   function clearPreviousAudio() {
     setResult(null);
@@ -117,6 +119,7 @@ export default function Record() {
     if (!file) return;
     setLoading(true);
     setError("");
+    setPeaks(null);
     try {
       const form = new FormData();
       const filename = uploadedFile ? uploadedFile.name : recordedName || recordingFileName();
@@ -127,6 +130,11 @@ export default function Record() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setResult(data);
+      computePeaks(file).then((r) => {
+        if (!r) return;
+        setPeaks(r.peaks);
+        if (data._id) api.patch(`/history/${data._id}`, { waveform: r.peaks }).catch(() => {});
+      });
       if (task && !data.stub) {
         api.post("/practice", { day: dayString(), taskId: task.id, source: "recording" }).then(() => setTaskDone(true)).catch(() => {});
       }
@@ -263,11 +271,11 @@ export default function Record() {
             <div><span>Most frequent pattern</span><strong>{result.summary?.dominantIssue || "None detected"}</strong></div>
           </div>
           <ReliabilityNotice summary={result.summary} />
-          {result.segments?.length > 0 && audioUrl && <AudioTimeline file={uploadedFile || audioBlob} audioUrl={audioUrl} segments={result.segments} />}
+          {result.segments?.length > 0 && audioUrl && <AudioTimeline file={uploadedFile || audioBlob} audioUrl={audioUrl} peaks={peaks} segments={result.segments} />}
           <MetricsPanel breakdown={result.scoreBreakdown} score={result.fluencyScore} />
           <Insights items={insights} />
           <div className="action-row">
-            <button className="secondary-button" type="button" onClick={() => downloadReport({ ...result, createdAt: result.createdAt || new Date().toISOString() }, insights)}>Download PDF report</button>
+            <button className="secondary-button" type="button" onClick={() => downloadReport({ ...result, waveform: peaks, createdAt: result.createdAt || new Date().toISOString() }, insights)}>Download PDF report</button>
             {result._id && <Link className="secondary-button" to={`/attempts/${result._id}`}>View full details <span>→</span></Link>}
             <button className="secondary-button" type="button" onClick={() => navigate("/history")}>View analysis history <span>→</span></button>
           </div>

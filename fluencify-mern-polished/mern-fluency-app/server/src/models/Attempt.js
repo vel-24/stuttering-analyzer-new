@@ -11,6 +11,8 @@ const attemptSchema = new mongoose.Schema(
     title: { type: String, trim: true, maxlength: 80 }, // optional label chosen by the user
     model: { type: String },
     fluencyScore: { type: Number, required: true },
+    // Amplitude envelope only (about 160 values, 0-1) for drawing a waveform; the audio itself is never stored.
+    waveform: { type: [Number], default: undefined },
     scoreBreakdown: { type: mongoose.Schema.Types.Mixed },
     segments: { type: mongoose.Schema.Types.Mixed },
     summary: { type: mongoose.Schema.Types.Mixed },
