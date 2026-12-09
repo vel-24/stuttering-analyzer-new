@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../api/client.js";
-import ScoreBreakdownChart from "../components/ScoreBreakdownChart.jsx";
 import { downloadText, toCsv } from "../utils/stats.js";
 import { attemptName } from "../utils/naming.js";
 import ReliabilityNotice from "../components/ReliabilityNotice.jsx";
@@ -143,13 +142,6 @@ export default function AttemptDetail() {
                 </tbody>
               </table>
             </div>
-          </>
-        )}
-
-        {attempt.scoreBreakdown && (
-          <>
-            <h3>Score breakdown</h3>
-            <div className="chart-wrap"><ScoreBreakdownChart breakdown={attempt.scoreBreakdown} /></div>
           </>
         )}
 
