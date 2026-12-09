@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { dayString, findTask } from "../practiceData.js";
 import api from "../api/client.js";
-import ScoreBreakdownChart from "../components/ScoreBreakdownChart.jsx";
 import { PASSAGES } from "../passages.js";
 import { extFromMime, recordingFileName } from "../utils/naming.js";
 import ReliabilityNotice from "../components/ReliabilityNotice.jsx";
@@ -265,7 +264,6 @@ export default function Record() {
           </div>
           <ReliabilityNotice summary={result.summary} />
           {result.segments?.length > 0 && audioUrl && <AudioTimeline file={uploadedFile || audioBlob} audioUrl={audioUrl} segments={result.segments} />}
-          <div className="chart-wrap"><ScoreBreakdownChart breakdown={result.scoreBreakdown} /></div>
           <MetricsPanel breakdown={result.scoreBreakdown} score={result.fluencyScore} />
           <Insights items={insights} />
           <div className="action-row">
