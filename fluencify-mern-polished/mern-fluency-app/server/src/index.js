@@ -10,6 +10,7 @@ import authRoutes from "./routes/auth.js";
 import analyzeRoutes from "./routes/analyze.js";
 import historyRoutes from "./routes/history.js";
 import adminRoutes from "./routes/admin.js";
+import practiceRoutes from "./routes/practice.js";
 
 const app = express();
 
@@ -78,6 +79,7 @@ app.use("/api/analyze", analyzeLimiter, analyzeRoutes);
 
 // History routes
 app.use("/api/history", historyRoutes);
+app.use("/api/practice", practiceRoutes);
 
 // Trial summary (admin only)
 app.use("/api/admin", adminRoutes);

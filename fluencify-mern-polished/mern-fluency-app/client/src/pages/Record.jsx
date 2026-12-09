@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { dayString, findTask } from "../practiceData.js";
 import api from "../api/client.js";
 import ScoreBreakdownChart from "../components/ScoreBreakdownChart.jsx";
 import { PASSAGES } from "../passages.js";
@@ -34,6 +35,9 @@ export default function Record() {
   const startedAtRef = useRef(null);
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const task = findTask(params.get("task"));
+  const [taskDone, setTaskDone] = useState(false);
 
   function clearPreviousAudio() {
     setResult(null);
@@ -123,6 +127,9 @@ export default function Record() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setResult(data);
+      if (task && !data.stub) {
+        api.post("/practice", { day: dayString(), taskId: task.id, source: "recording" }).then(() => setTaskDone(true)).catch(() => {});
+      }
       try {
         const { data: all } = await api.get("/history");
         setInsights(buildInsights(data, all));
@@ -165,6 +172,19 @@ export default function Record() {
         </div>
 
         {error && <div className="notice notice-error" role="alert"><span>!</span><div>{error}</div></div>}
+
+        {task && (
+          <div className="task-card">
+            <div className="card-head">
+              <div><span className="task-type">{task.type} · {task.target}</span><h3>{task.title}</h3></div>
+              <button type="button" className="link-button" onClick={() => setParams({})}>Clear task</button>
+            </div>
+            {task.scene && <div className="scene" aria-hidden="true">{task.scene}</div>}
+            <p><strong>{task.prompt}</strong></p>
+            {task.body && <p className="muted">{task.body}</p>}
+            {taskDone && <div className="success">Task marked as done. <Link to="/practice">Back to daily practice</Link></div>}
+          </div>
+        )}
 
         <div className="passage-box">
           <button type="button" className="link-button" onClick={() => setShowPassage((v) => !v)}>
