@@ -7,6 +7,7 @@ import History from "./pages/History.jsx";
 import Profile from "./pages/Profile.jsx";
 import AttemptDetail from "./pages/AttemptDetail.jsx";
 import Admin from "./pages/Admin.jsx";
+import Practice from "./pages/Practice.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { currentUser, logout, refreshUser } from "./api/auth.js";
 
@@ -36,6 +37,7 @@ export default function App() {
         {user ? (
           <>
             <Link to="/record">Analyze</Link>
+            <Link to="/practice">Practice</Link>
             <Link to="/history">History</Link>
             {user.isAdmin && <Link to="/admin">Trial summary</Link>}
             <Link to="/profile" className="nav-user">{user.name}</Link>
@@ -53,6 +55,14 @@ export default function App() {
         <Route path="/" element={<Navigate to={user ? "/record" : "/login"} replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route
+          path="/practice"
+          element={
+            <ProtectedRoute>
+              <Practice />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/record"
           element={
