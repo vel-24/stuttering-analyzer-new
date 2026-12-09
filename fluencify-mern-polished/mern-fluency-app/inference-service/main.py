@@ -21,7 +21,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-from pipeline_adapter import analyze_audio_file, VALID_MODELS
+import threading
+
+from pipeline_adapter import analyze_audio_file, VALID_MODELS, warm_up
 
 
 app = FastAPI(title="Fluency Analysis Inference Service")
@@ -36,6 +38,19 @@ app.add_middleware(
 )
 
 INFERENCE_API_KEY = os.environ.get("INFERENCE_API_KEY", "")
+
+
+@app.on_event("startup")
+def _warm_models():
+    # Background thread: the port opens immediately, and the model loads while it waits.
+    def _run():
+        try:
+            warm_up()
+            print("Model warm-up finished.")
+        except Exception as exc:
+            print(f"Model warm-up skipped: {type(exc).__name__}: {exc}")
+
+    threading.Thread(target=_run, daemon=True).start()
 
 
 def require_api_key(x_api_key: Optional[str] = Header(default=None)):

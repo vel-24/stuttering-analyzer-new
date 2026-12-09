@@ -55,6 +55,16 @@ def _load_bundle(model_name: str):
     return joblib.load(MODEL_DIR / f"{model_name}.joblib")
 
 
+def warm_up(model_name: str = "whisper_ft_head", ft_seed: int = 0) -> None:
+    """Load the default model once at startup so the first request is not slow."""
+    if not _artifacts_present(model_name, ft_seed):
+        return
+
+    with INFERENCE_LOCK:
+        _load_bundle(model_name)
+        get_embedder(model_name, ft_seed)
+
+
 def analyze_audio_file(
     file_path: str,
     model_name: str = "whisper_ft_head",
