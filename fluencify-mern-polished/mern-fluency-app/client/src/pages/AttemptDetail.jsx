@@ -3,6 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../api/client.js";
 import ScoreBreakdownChart from "../components/ScoreBreakdownChart.jsx";
 import { downloadText, toCsv } from "../utils/stats.js";
+import { attemptName } from "../utils/naming.js";
+import ReliabilityNotice from "../components/ReliabilityNotice.jsx";
+import MetricsPanel from "../components/MetricsPanel.jsx";
+import Insights from "../components/Insights.jsx";
+import { buildInsights } from "../utils/insights.js";
+import { downloadReport } from "../utils/report.js";
 
 const LABEL_COLORS = {
   Fluent: "#0b8a6c",
@@ -19,6 +25,8 @@ export default function AttemptDetail() {
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const [insights, setInsights] = useState([]);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   useEffect(() => {
     api
@@ -26,6 +34,7 @@ export default function AttemptDetail() {
       .then(({ data }) => {
         setAttempt(data);
         setTitle(data.title || "");
+        api.get("/history").then((r) => setInsights(buildInsights(data, r.data))).catch(() => setInsights(buildInsights(data, [])));
       })
       .catch((err) => setError(err.response?.data?.error || "Could not load this attempt"));
   }, [id]);
@@ -54,7 +63,7 @@ export default function AttemptDetail() {
 
   function exportCsv() {
     const rows = [
-      ["Attempt", attempt.title || attempt.originalFileName || "recording"],
+      ["Attempt", attemptName(attempt, attempt.attemptNumber)],
       ["Date", new Date(attempt.createdAt).toISOString()],
       ["Fluency score", attempt.fluencyScore],
       ["Dominant issue", attempt.summary?.dominantIssue || "none"],
@@ -84,7 +93,7 @@ export default function AttemptDetail() {
       <div className="card">
         <div className="card-head">
           <div>
-            <h2>{attempt.title || attempt.originalFileName || "Attempt details"}</h2>
+            <h2>{attemptName(attempt, attempt.attemptNumber)}</h2>
             <p className="muted">{new Date(attempt.createdAt).toLocaleString()}</p>
           </div>
           <div className="score-circle"><strong>{attempt.fluencyScore}</strong><span>fluency score</span></div>
@@ -98,6 +107,8 @@ export default function AttemptDetail() {
           <div><span>Audio duration</span><strong>{attempt.summary?.durationSec != null ? `${attempt.summary.durationSec}s` : "—"}</strong></div>
           <div><span>Most frequent pattern</span><strong>{attempt.summary?.dominantIssue || "None detected"}</strong></div>
         </div>
+
+        <ReliabilityNotice summary={attempt.summary} />
 
         {segments.length > 0 && (
           <>
@@ -142,16 +153,8 @@ export default function AttemptDetail() {
           </>
         )}
 
-        {attempt.feedback?.length > 0 && (
-          <div className="feedback-section">
-            <h3>Helpful next steps</h3>
-            <div className="feedback-list">
-              {attempt.feedback.map((m, i) => (
-                <div className="feedback-item" key={i}><span>{String(i + 1).padStart(2, "0")}</span><p>{m}</p></div>
-              ))}
-            </div>
-          </div>
-        )}
+        <MetricsPanel breakdown={attempt.scoreBreakdown} score={attempt.fluencyScore} />
+        <Insights items={insights} />
 
         <form className="rename-form no-print" onSubmit={saveTitle}>
           <label>Name this attempt (optional)</label>
@@ -164,7 +167,7 @@ export default function AttemptDetail() {
 
         <div className="action-row no-print">
           <button className="secondary-button small" type="button" onClick={exportCsv}>Download CSV</button>
-          <button className="secondary-button small" type="button" onClick={() => window.print()}>Print / Save as PDF</button>
+          <button className="secondary-button small" type="button" disabled={pdfBusy} onClick={async () => { setPdfBusy(true); try { await downloadReport(attempt, insights, attemptName(attempt, attempt.attemptNumber)); } finally { setPdfBusy(false); } }}>{pdfBusy ? "Preparing…" : "Download PDF report"}</button>
           <button className="danger-button small" type="button" onClick={remove}>Delete attempt</button>
         </div>
         <p className="disclaimer">This report supports self-reflection and is not a clinical diagnosis.</p>

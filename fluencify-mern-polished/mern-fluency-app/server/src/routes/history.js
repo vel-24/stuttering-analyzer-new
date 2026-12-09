@@ -16,7 +16,7 @@ router.get(
     const attempts = await Attempt.find({ user: req.userId })
       .select("-segments")
       .sort({ createdAt: -1 })
-      .limit(200);
+      .limit(500);
     res.json(attempts);
   })
 );
@@ -29,7 +29,9 @@ router.get(
     if (!validId(req.params.id)) return res.status(404).json({ error: "Attempt not found" });
     const attempt = await Attempt.findOne({ _id: req.params.id, user: req.userId });
     if (!attempt) return res.status(404).json({ error: "Attempt not found" });
-    res.json(attempt);
+    // 1-based position of this attempt among the user's attempts (oldest = 1)
+    const attemptNumber = await Attempt.countDocuments({ user: req.userId, createdAt: { $lte: attempt.createdAt } });
+    res.json({ ...attempt.toObject(), attemptNumber });
   })
 );
 

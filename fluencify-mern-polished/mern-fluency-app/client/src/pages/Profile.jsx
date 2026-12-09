@@ -6,7 +6,7 @@ export default function Profile({ onUserChange }) {
   const navigate = useNavigate();
   const user = currentUser();
   const [name, setName] = useState(user?.name || "");
-  const [goal, setGoal] = useState(user?.weeklyGoal || 3);
+  const [goal, setGoal] = useState(Math.min(7, user?.weeklyGoal || 3));
   const [profileMsg, setProfileMsg] = useState("");
   const [profileErr, setProfileErr] = useState("");
 
@@ -67,8 +67,8 @@ export default function Profile({ onUserChange }) {
         <form onSubmit={saveProfile}>
           <label>Name</label>
           <input type="text" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} required />
-          <label>Weekly practice goal (sessions per week)</label>
-          <input type="number" min="1" max="21" value={goal} onChange={(e) => setGoal(e.target.value)} required />
+          <label>Weekly practice goal (days per week you practise)</label>
+          <input type="number" min="1" max="7" value={goal} onChange={(e) => setGoal(e.target.value)} required />
           <button className="primary" type="submit">Save changes</button>
         </form>
       </div>

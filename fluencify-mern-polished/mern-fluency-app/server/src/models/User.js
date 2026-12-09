@@ -6,7 +6,7 @@ const userSchema = new mongoose.Schema(
     name: { type: String, trim: true, required: true },
     email: { type: String, trim: true, lowercase: true, unique: true, required: true, index: true },
     passwordHash: { type: String, required: true },
-    weeklyGoal: { type: Number, default: 3, min: 1, max: 21 },
+    weeklyGoal: { type: Number, default: 3, min: 1, max: 7 },
   },
   { timestamps: true }
 );

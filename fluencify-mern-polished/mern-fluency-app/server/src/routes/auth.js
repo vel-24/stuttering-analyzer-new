@@ -106,8 +106,8 @@ router.patch(
     }
     if (weeklyGoal !== undefined) {
       const goal = Number(weeklyGoal);
-      if (!Number.isInteger(goal) || goal < 1 || goal > 21) {
-        return res.status(400).json({ error: "Weekly goal must be a whole number from 1 to 21" });
+      if (!Number.isInteger(goal) || goal < 1 || goal > 7) {
+        return res.status(400).json({ error: "Weekly goal must be a whole number from 1 to 7 (practice days per week)" });
       }
       user.weeklyGoal = goal;
     }

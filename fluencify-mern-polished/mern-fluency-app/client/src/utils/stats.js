@@ -19,11 +19,26 @@ export function practiceStreak(attempts, now = new Date()) {
   return streak;
 }
 
-// Attempts made since Monday 00:00 of the current week (local time)
-export function attemptsThisWeek(attempts, now = new Date()) {
+// Practice days this week (Mon-Sun, local time): distinct days with at least one real attempt.
+export function weekProgress(attempts, now = new Date()) {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  return attempts.filter((a) => new Date(a.createdAt) >= start).length;
+  const real = realAttempts(attempts);
+  const days = [];
+  let recordings = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const count = real.filter((a) => dayKey(new Date(a.createdAt)) === dayKey(d)).length;
+    recordings += count;
+    days.push({ label: d.toLocaleDateString(undefined, { weekday: "short" }), done: count > 0, today: dayKey(d) === dayKey(now), future: d > now && dayKey(d) !== dayKey(now) });
+  }
+  return { days, practiceDays: days.filter((d) => d.done).length, recordings };
+}
+
+export function clampGoal(g) {
+  const n = Math.round(Number(g) || 3);
+  return Math.min(7, Math.max(1, n));
 }
 
 export function summarize(attempts) {
@@ -43,14 +58,15 @@ export function summarize(attempts) {
   return { count: attempts.length, average, best, trend };
 }
 
+// One point per real attempt, oldest first. x axis = attempt number (unique, never repeats); date is for the tooltip.
 export function chartSeries(attempts) {
   return realAttempts(attempts)
     .slice()
     .reverse()
     .map((a, i) => ({
       n: i + 1,
-      label: new Date(a.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }),
       score: a.fluencyScore,
+      when: new Date(a.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
     }));
 }
 

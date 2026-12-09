@@ -1,9 +1,10 @@
+import { METRICS } from "../utils/metrics.js";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 
 export default function ScoreBreakdownChart({ breakdown }) {
   if (!breakdown) return null;
   const data = Object.entries(breakdown).map(([key, value]) => ({
-    name: key.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim(),
+    name: METRICS.find((m) => m.key === key)?.label || key.replace(/_/g, " "),
     value,
   }));
 
