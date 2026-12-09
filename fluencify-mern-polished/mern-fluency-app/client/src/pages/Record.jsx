@@ -3,6 +3,12 @@ import { Link, useNavigate } from "react-router-dom";
 import api from "../api/client.js";
 import ScoreBreakdownChart from "../components/ScoreBreakdownChart.jsx";
 import { PASSAGES } from "../passages.js";
+import { extFromMime, recordingFileName } from "../utils/naming.js";
+import ReliabilityNotice from "../components/ReliabilityNotice.jsx";
+import MetricsPanel from "../components/MetricsPanel.jsx";
+import Insights from "../components/Insights.jsx";
+import { buildInsights } from "../utils/insights.js";
+import { downloadReport } from "../utils/report.js";
 
 // Inference configuration stays internal so users can focus on their recording.
 const MODEL = "whisper_ft_head";
@@ -19,6 +25,8 @@ export default function Record() {
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [showPassage, setShowPassage] = useState(false);
   const [passageIdx, setPassageIdx] = useState(0);
+  const [insights, setInsights] = useState([]);
+  const [recordedName, setRecordedName] = useState("");
 
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
@@ -54,6 +62,7 @@ export default function Record() {
       recorder.onstop = () => {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         setAudioBlob(blob);
+        setRecordedName(recordingFileName(new Date(startedAtRef.current), extFromMime(blob.type)));
         setAudioUrl(URL.createObjectURL(blob));
         stream.getTracks().forEach((track) => track.stop());
         if (timerRef.current) clearInterval(timerRef.current);
@@ -106,7 +115,7 @@ export default function Record() {
     setError("");
     try {
       const form = new FormData();
-      const filename = uploadedFile ? uploadedFile.name : "recording.webm";
+      const filename = uploadedFile ? uploadedFile.name : recordedName || recordingFileName();
       form.append("audio", file, filename);
       form.append("model", MODEL);
       form.append("ftSeed", String(FT_SEED));
@@ -114,6 +123,12 @@ export default function Record() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setResult(data);
+      try {
+        const { data: all } = await api.get("/history");
+        setInsights(buildInsights(data, all));
+      } catch {
+        setInsights(buildInsights(data, []));
+      }
     } catch (err) {
       setError(err.response?.data?.error || "We couldn't analyze this recording. Please try another audio file.");
     } finally {
@@ -122,7 +137,7 @@ export default function Record() {
   }
 
   const hasAudio = Boolean(audioBlob || uploadedFile);
-  const audioName = uploadedFile?.name || (audioBlob ? "Your voice recording" : "");
+  const audioName = uploadedFile?.name || (audioBlob ? recordedName : "");
 
   return (
     <main className="record-page">
@@ -192,6 +207,7 @@ export default function Record() {
             <div className="audio-preview-main">
               <div className="audio-file-name" title={audioName}>{audioName}</div>
               <div className="audio-file-meta">Ready to analyze{recordingSeconds ? ` · ${recordingSeconds} sec` : ""}</div>
+              {audioBlob && recordingSeconds > 0 && recordingSeconds < 10 && <div className="notice notice-warn"><span>!</span><div>This recording is under 10 seconds. Short clips give less reliable scores; aim for 20 to 30 seconds.</div></div>}
               <audio controls src={audioUrl} />
             </div>
             <button className="remove-audio" type="button" onClick={removeAudio} disabled={loading} aria-label="Remove audio" title="Remove audio">×</button>
@@ -226,17 +242,12 @@ export default function Record() {
             <div><span>Audio duration</span><strong>{result.summary?.durationSec != null ? `${result.summary.durationSec}s` : "—"}</strong></div>
             <div><span>Most frequent pattern</span><strong>{result.summary?.dominantIssue || "None detected"}</strong></div>
           </div>
+          <ReliabilityNotice summary={result.summary} />
           <div className="chart-wrap"><ScoreBreakdownChart breakdown={result.scoreBreakdown} /></div>
-          {result.feedback?.length > 0 && (
-            <div className="feedback-section">
-              <h3>Helpful next steps</h3>
-              <p className="result-subtitle">Small, supportive ideas you can try at your own pace.</p>
-              <div className="feedback-list">
-                {result.feedback.map((message, index) => <div className="feedback-item" key={index}><span>{String(index + 1).padStart(2, "0")}</span><p>{message}</p></div>)}
-              </div>
-            </div>
-          )}
+          <MetricsPanel breakdown={result.scoreBreakdown} score={result.fluencyScore} />
+          <Insights items={insights} />
           <div className="action-row">
+            <button className="secondary-button" type="button" onClick={() => downloadReport({ ...result, createdAt: result.createdAt || new Date().toISOString() }, insights)}>Download PDF report</button>
             {result._id && <Link className="secondary-button" to={`/attempts/${result._id}`}>View full details <span>→</span></Link>}
             <button className="secondary-button" type="button" onClick={() => navigate("/history")}>View analysis history <span>→</span></button>
           </div>
