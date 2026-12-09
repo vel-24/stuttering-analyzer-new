@@ -8,6 +8,7 @@ const attemptSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     originalFileName: { type: String },
+    title: { type: String, trim: true, maxlength: 80 }, // optional label chosen by the user
     model: { type: String },
     fluencyScore: { type: Number, required: true },
     scoreBreakdown: { type: mongoose.Schema.Types.Mixed },

@@ -9,6 +9,7 @@ import { connectDB } from "./config/db.js";
 import authRoutes from "./routes/auth.js";
 import analyzeRoutes from "./routes/analyze.js";
 import historyRoutes from "./routes/history.js";
+import adminRoutes from "./routes/admin.js";
 
 const app = express();
 
@@ -65,6 +66,10 @@ const authLimiter = rateLimit({
   max: 50
 });
 
+// Stricter limits on the password-reset endpoints
+app.use("/api/auth/forgot-password", rateLimit({ windowMs: 15 * 60 * 1000, max: 5 }));
+app.use("/api/auth/reset-password", rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }));
+
 app.use("/api/auth", authLimiter, authRoutes);
 
 // Analysis rate limiter
@@ -77,6 +82,9 @@ app.use("/api/analyze", analyzeLimiter, analyzeRoutes);
 
 // History routes
 app.use("/api/history", historyRoutes);
+
+// Trial summary (admin only)
+app.use("/api/admin", adminRoutes);
 
 // Global error handler
 app.use((err, _req, res, _next) => {

@@ -1,14 +1,29 @@
+import { useEffect, useState } from "react";
 import { Routes, Route, Link, Navigate, useNavigate } from "react-router-dom";
 import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 import Record from "./pages/Record.jsx";
 import History from "./pages/History.jsx";
+import ForgotPassword from "./pages/ForgotPassword.jsx";
+import ResetPassword from "./pages/ResetPassword.jsx";
+import Profile from "./pages/Profile.jsx";
+import AttemptDetail from "./pages/AttemptDetail.jsx";
+import Admin from "./pages/Admin.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
-import { currentUser, logout } from "./api/auth.js";
+import { currentUser, logout, refreshUser } from "./api/auth.js";
 
 export default function App() {
   const user = currentUser();
   const navigate = useNavigate();
+  const [, setTick] = useState(0);
+  const rerender = () => setTick((t) => t + 1);
+
+  // Pick up profile changes (for example the admin flag) made since the last login
+  useEffect(() => {
+    if (localStorage.getItem("token")) {
+      refreshUser().then(rerender).catch(() => {});
+    }
+  }, []);
 
   function handleLogout() {
     logout();
@@ -24,7 +39,8 @@ export default function App() {
           <>
             <Link to="/record">Analyze</Link>
             <Link to="/history">History</Link>
-            <span className="muted">{user.name}</span>
+            {user.isAdmin && <Link to="/admin">Trial summary</Link>}
+            <Link to="/profile" className="nav-user">{user.name}</Link>
             <button onClick={handleLogout}>Log out</button>
           </>
         ) : (
@@ -39,6 +55,8 @@ export default function App() {
         <Route path="/" element={<Navigate to={user ? "/record" : "/login"} replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route
           path="/record"
           element={
@@ -52,6 +70,30 @@ export default function App() {
           element={
             <ProtectedRoute>
               <History />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/attempts/:id"
+          element={
+            <ProtectedRoute>
+              <AttemptDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile onUserChange={rerender} />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute>
+              <Admin />
             </ProtectedRoute>
           }
         />

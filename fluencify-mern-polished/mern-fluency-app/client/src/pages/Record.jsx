@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../api/client.js";
 import ScoreBreakdownChart from "../components/ScoreBreakdownChart.jsx";
+import { PASSAGES } from "../passages.js";
 
 // Inference configuration stays internal so users can focus on their recording.
 const MODEL = "whisper_ft_head";
@@ -16,6 +17,8 @@ export default function Record() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [showPassage, setShowPassage] = useState(false);
+  const [passageIdx, setPassageIdx] = useState(0);
 
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
@@ -148,6 +151,22 @@ export default function Record() {
 
         {error && <div className="notice notice-error" role="alert"><span>!</span><div>{error}</div></div>}
 
+        <div className="passage-box">
+          <button type="button" className="link-button" onClick={() => setShowPassage((v) => !v)}>
+            {showPassage ? "Hide reading passage" : "Need something to read? Show a practice passage"}
+          </button>
+          {showPassage && (
+            <div className="passage-body">
+              <div className="passage-head">
+                <strong>{PASSAGES[passageIdx].title}</strong>
+                <button type="button" className="link-button" onClick={() => setPassageIdx((i) => (i + 1) % PASSAGES.length)}>Another passage</button>
+              </div>
+              <p>{PASSAGES[passageIdx].text}</p>
+              <small className="muted">Read it aloud at your own pace. Longer recordings (20 to 30 seconds) give a more reliable score than a short sentence.</small>
+            </div>
+          )}
+        </div>
+
         <div className="capture-options">
           <button type="button" className={`capture-option ${recording ? "capture-recording" : ""}`} onClick={recording ? stopRecording : startRecording} disabled={loading}>
             <span className="capture-icon">{recording ? "■" : "●"}</span>
@@ -217,7 +236,10 @@ export default function Record() {
               </div>
             </div>
           )}
-          <button className="secondary-button" type="button" onClick={() => navigate("/history")}>View analysis history <span>→</span></button>
+          <div className="action-row">
+            {result._id && <Link className="secondary-button" to={`/attempts/${result._id}`}>View full details <span>→</span></Link>}
+            <button className="secondary-button" type="button" onClick={() => navigate("/history")}>View analysis history <span>→</span></button>
+          </div>
         </section>
       )}
       <p className="disclaimer">Fluencify is designed for self-reflection and awareness. Results may be imperfect and should not replace advice from a qualified speech-language professional.</p>

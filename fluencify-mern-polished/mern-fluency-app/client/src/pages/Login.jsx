@@ -42,6 +42,7 @@ export default function Login() {
             {loading ? "Logging in..." : "Log in"}
           </button>
         </form>
+        <p className="muted"><Link to="/forgot-password">Forgot your password?</Link></p>
         <p className="muted">
           No account yet? <Link to="/signup">Sign up</Link>
         </p>
