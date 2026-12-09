@@ -4,8 +4,6 @@ import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 import Record from "./pages/Record.jsx";
 import History from "./pages/History.jsx";
-import ForgotPassword from "./pages/ForgotPassword.jsx";
-import ResetPassword from "./pages/ResetPassword.jsx";
 import Profile from "./pages/Profile.jsx";
 import AttemptDetail from "./pages/AttemptDetail.jsx";
 import Admin from "./pages/Admin.jsx";
@@ -55,8 +53,6 @@ export default function App() {
         <Route path="/" element={<Navigate to={user ? "/record" : "/login"} replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
         <Route
           path="/record"
           element={

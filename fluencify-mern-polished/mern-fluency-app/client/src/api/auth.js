@@ -45,16 +45,6 @@ export async function updateProfile(fields) {
   return saveUser(data.user);
 }
 
-export async function forgotPassword(email) {
-  const { data } = await api.post("/auth/forgot-password", { email });
-  return data.message;
-}
-
-export async function resetPassword(token, password) {
-  const { data } = await api.post("/auth/reset-password", { token, password });
-  return data.message;
-}
-
 export async function changePassword(currentPassword, newPassword) {
   const { data } = await api.post("/auth/change-password", { currentPassword, newPassword });
   return data.message;

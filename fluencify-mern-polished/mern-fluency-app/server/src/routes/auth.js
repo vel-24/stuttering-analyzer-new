@@ -1,15 +1,11 @@
 import { Router } from "express";
-import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import Attempt from "../models/Attempt.js";
 import { requireAuth } from "../middleware/auth.js";
 import { ah } from "../utils/asyncHandler.js";
-import { sendMail, clientBaseUrl } from "../services/mailer.js";
 
 const router = Router();
-
-const RESET_TTL_MS = 30 * 60 * 1000;
 
 function signToken(user) {
   return jwt.sign({ sub: user._id.toString() }, process.env.JWT_SECRET, {
@@ -28,8 +24,6 @@ export function adminEmails() {
 function publicUser(user) {
   return { ...user.toJSON(), isAdmin: adminEmails().includes(user.email) };
 }
-
-const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
 
 // SIGNUP
 router.post("/signup", async (req, res) => {
@@ -82,74 +76,6 @@ router.post("/login", async (req, res) => {
     res.status(500).json({ error: "Login failed" });
   }
 });
-
-// FORGOT PASSWORD: always answers the same way so it cannot be used to find out who has an account
-router.post(
-  "/forgot-password",
-  ah(async (req, res) => {
-    const generic = {
-      message: "If an account exists for that email, a reset link has been sent.",
-    };
-    const email = String(req.body?.email || "").trim().toLowerCase();
-    if (!email) return res.status(400).json({ error: "email is required" });
-
-    const user = await User.findOne({ email });
-    if (user) {
-      const rawToken = crypto.randomBytes(32).toString("hex");
-      user.passwordResetTokenHash = sha256(rawToken);
-      user.passwordResetExpires = new Date(Date.now() + RESET_TTL_MS);
-      await user.save();
-
-      const link = `${clientBaseUrl()}/reset-password?token=${rawToken}`;
-      try {
-        await sendMail({
-          to: user.email,
-          subject: "Reset your StutterSense password",
-          text:
-            `Hi ${user.name},\n\nUse this link to choose a new password (valid for 30 minutes):\n${link}\n\n` +
-            "If you did not ask for this, you can ignore this email.",
-          html:
-            `<p>Hi ${user.name.replace(/[<>&]/g, "")},</p>` +
-            `<p>Use this link to choose a new password (valid for 30 minutes):</p>` +
-            `<p><a href="${link}">Reset my password</a></p>` +
-            `<p>If you did not ask for this, you can ignore this email.</p>`,
-        });
-      } catch (err) {
-        console.error("Reset email failed:", err.response?.data || err.message);
-      }
-    }
-    res.json(generic);
-  })
-);
-
-// RESET PASSWORD: token from the email link + new password
-router.post(
-  "/reset-password",
-  ah(async (req, res) => {
-    const { token, password } = req.body || {};
-    if (!token || !password) {
-      return res.status(400).json({ error: "token and password are required" });
-    }
-    if (String(password).length < 8) {
-      return res.status(400).json({ error: "Password must be at least 8 characters" });
-    }
-
-    const user = await User.findOne({
-      passwordResetTokenHash: sha256(String(token)),
-      passwordResetExpires: { $gt: new Date() },
-    });
-    if (!user) {
-      return res.status(400).json({ error: "This reset link is invalid or has expired" });
-    }
-
-    user.passwordHash = await User.hashPassword(String(password));
-    user.passwordResetTokenHash = undefined;
-    user.passwordResetExpires = undefined;
-    await user.save();
-
-    res.json({ message: "Password updated. You can now log in." });
-  })
-);
 
 // CURRENT USER
 router.get(
