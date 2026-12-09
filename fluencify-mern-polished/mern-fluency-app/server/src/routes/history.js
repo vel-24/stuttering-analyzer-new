@@ -14,7 +14,7 @@ router.get(
   requireAuth,
   ah(async (req, res) => {
     const attempts = await Attempt.find({ user: req.userId })
-      .select("-segments")
+      .select("-segments -waveform")
       .sort({ createdAt: -1 })
       .limit(500);
     res.json(attempts);
@@ -35,17 +35,26 @@ router.get(
   })
 );
 
-// PATCH /api/history/:id -> give an attempt a label (empty string clears it)
+// PATCH /api/history/:id -> update an attempt's label (empty string clears it) and/or store its waveform envelope
 router.patch(
   "/:id",
   requireAuth,
   ah(async (req, res) => {
     if (!validId(req.params.id)) return res.status(404).json({ error: "Attempt not found" });
-    const title = String(req.body?.title ?? "").trim();
-    if (title.length > 80) return res.status(400).json({ error: "Title can be at most 80 characters" });
     const attempt = await Attempt.findOne({ _id: req.params.id, user: req.userId });
     if (!attempt) return res.status(404).json({ error: "Attempt not found" });
-    attempt.title = title || undefined;
+    if (req.body?.title !== undefined) {
+      const title = String(req.body.title ?? "").trim();
+      if (title.length > 80) return res.status(400).json({ error: "Title can be at most 80 characters" });
+      attempt.title = title || undefined;
+    }
+    if (req.body?.waveform !== undefined) {
+      const w = req.body.waveform;
+      if (!Array.isArray(w) || w.length < 1 || w.length > 300 || w.some((v) => typeof v !== "number" || !(v >= 0 && v <= 1))) {
+        return res.status(400).json({ error: "Invalid waveform" });
+      }
+      attempt.waveform = w.map((v) => Math.round(v * 1000) / 1000);
+    }
     await attempt.save();
     res.json(attempt);
   })

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../api/client.js";
 import { downloadText, toCsv } from "../utils/stats.js";
 import { attemptName } from "../utils/naming.js";
+import AudioTimeline from "../components/AudioTimeline.jsx";
 import ReliabilityNotice from "../components/ReliabilityNotice.jsx";
 import MetricsPanel from "../components/MetricsPanel.jsx";
 import Insights from "../components/Insights.jsx";
@@ -108,6 +109,8 @@ export default function AttemptDetail() {
         </div>
 
         <ReliabilityNotice summary={attempt.summary} />
+
+        {segments.length > 0 && attempt.waveform?.length > 0 && <AudioTimeline peaks={attempt.waveform} segments={segments} />}
 
         {segments.length > 0 && (
           <>
