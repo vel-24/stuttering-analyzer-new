@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { computePeaks } from "../utils/waveform.js";
+import { segmentConfidence } from "../utils/confidence.js";
 
 export const LABEL_COLORS = {
   Fluent: "#0b8a6c",
@@ -94,7 +95,7 @@ export default function AudioTimeline({ file, audioUrl, peaks: givenPeaks, segme
         <div className="seg-info" style={{ borderLeftColor: LABEL_COLORS[sel.label] || "#8a93a6" }}>
           <strong>{sel.label}</strong>
           <span>{sel.start}s – {sel.end}s</span>
-          {typeof sel.p_disfluent === "number" && <span>Disfluency probability {Math.round(sel.p_disfluent * 100)}%</span>}
+          {typeof sel.p_disfluent === "number" && <span>Disfluency probability {Math.round(sel.p_disfluent * 100)}% · Confidence: {segmentConfidence(sel).text}</span>}
         </div>
       ) : (
         <p className="muted">No segment selected yet.</p>

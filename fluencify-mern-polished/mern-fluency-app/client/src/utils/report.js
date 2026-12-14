@@ -1,3 +1,4 @@
+import { segmentConfidence } from "./confidence.js";
 import { metricRows, reliability, scoreBand } from "./metrics.js";
 import { attemptName } from "./naming.js";
 
@@ -99,7 +100,7 @@ export async function downloadReport(attempt, insights = [], name) {
       need(14);
       doc.setFont("helvetica", "normal").setFontSize(9.5).setTextColor(40, 46, 60);
       doc.text(`${g.start}s – ${g.end}s`, M, y + 9); doc.text(String(g.label), M + 130, y + 9);
-      doc.text(typeof g.p_disfluent === "number" ? `${Math.round(g.p_disfluent * 100)}%` : "n/a", M + 260, y + 9);
+      doc.text(typeof g.p_disfluent === "number" ? `${Math.round(g.p_disfluent * 100)}% (${segmentConfidence(g).text})` : "n/a", M + 260, y + 9);
       y += 14;
     });
   }

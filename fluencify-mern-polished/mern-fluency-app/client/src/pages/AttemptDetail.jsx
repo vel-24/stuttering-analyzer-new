@@ -5,6 +5,8 @@ import { downloadText, toCsv } from "../utils/stats.js";
 import { attemptName } from "../utils/naming.js";
 import AudioTimeline from "../components/AudioTimeline.jsx";
 import ReliabilityNotice from "../components/ReliabilityNotice.jsx";
+import ConfidenceNotice from "../components/ConfidenceNotice.jsx";
+import { segmentConfidence } from "../utils/confidence.js";
 import MetricsPanel from "../components/MetricsPanel.jsx";
 import Insights from "../components/Insights.jsx";
 import { buildInsights } from "../utils/insights.js";
@@ -131,15 +133,17 @@ export default function AttemptDetail() {
               ))}
               <span className="muted">Total {total.toFixed(1)}s</span>
             </div>
+            <ConfidenceNotice segments={segments} />
             <div className="table-scroll">
               <table>
-                <thead><tr><th>Time</th><th>Result</th><th>Disfluency probability</th></tr></thead>
+                <thead><tr><th>Time</th><th>Result</th><th>Disfluency probability</th><th>Confidence</th></tr></thead>
                 <tbody>
                   {segments.map((s, i) => (
                     <tr key={i}>
                       <td>{s.start}s – {s.end}s</td>
                       <td>{s.label}</td>
                       <td>{typeof s.p_disfluent === "number" ? `${Math.round(s.p_disfluent * 100)}%` : "—"}</td>
+                      <td>{segmentConfidence(s).text}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -4,6 +4,7 @@ import { dayString, findTask } from "../practiceData.js";
 import api from "../api/client.js";
 import { PASSAGES } from "../passages.js";
 import { extFromMime, recordingFileName } from "../utils/naming.js";
+import ConfidenceNotice from "../components/ConfidenceNotice.jsx";
 import ReliabilityNotice from "../components/ReliabilityNotice.jsx";
 import MetricsPanel from "../components/MetricsPanel.jsx";
 import Insights from "../components/Insights.jsx";
@@ -271,6 +272,7 @@ export default function Record() {
             <div><span>Most frequent pattern</span><strong>{result.summary?.dominantIssue || "None detected"}</strong></div>
           </div>
           <ReliabilityNotice summary={result.summary} />
+          <ConfidenceNotice segments={result.segments} />
           {result.segments?.length > 0 && audioUrl && <AudioTimeline file={uploadedFile || audioBlob} audioUrl={audioUrl} peaks={peaks} segments={result.segments} />}
           <MetricsPanel breakdown={result.scoreBreakdown} score={result.fluencyScore} />
           <Insights items={insights} />
